@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Cpu, Droplets, Flame, History, Radar, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
+import { BookOpen, Cpu, Flame, History, Radar, Settings, ShieldCheck, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -16,7 +16,6 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/signals", label: "Signallar", icon: History },
   { href: "/volatility", label: "Volatil coinlar", icon: Flame },
   { href: "/engine", label: "Engine v2", icon: Cpu },
-  { href: "/dex", label: "DEX · Solana", icon: Droplets },
   { href: "/risk", label: "Risk", icon: ShieldCheck },
   { href: "/guide", label: "Qo'llanma", icon: BookOpen },
   { href: "/settings", label: "Sozlamalar", icon: Settings },

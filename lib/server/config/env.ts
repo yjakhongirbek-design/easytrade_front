@@ -57,19 +57,8 @@ const envSchema = z.object({
   ENGINE_SIGNALS_ENABLED: boolFromEnv(true),
   /** Engine v2 → Telegram. Set "false" to only save signals to the DB (/engine page). */
   ENGINE_TELEGRAM_ENABLED: boolFromEnv(true),
-  /** DEX scanner (Solana, `lib/server/dex`): /api/dex/run does nothing when false. */
-  DEX_SIGNALS_ENABLED: boolFromEnv(true),
-  /** DEX scanner → Telegram. "false" = paper trades on /dex only. */
-  DEX_TELEGRAM_ENABLED: boolFromEnv(true),
   /**
-   * Separate chat for DEX signals (channel "@name" or numeric id like -100…). Empty = TELEGRAM_CHANNEL_ID.
-   * The bot must be an admin there (channel) or a member allowed to post (group).
-   */
-  DEX_TELEGRAM_CHAT_ID: z.string().optional(),
-  /** Topic (forum thread) id inside a group with topics, e.g. a "DEX" topic. Empty = no topic. */
-  DEX_TELEGRAM_THREAD_ID: z.coerce.number().int().positive().optional(),
-  /**
-   * TELEGRAM_CHANNEL_ID is a group with Topics: every message goes into its topic (📈 Futures / 💰 Spot / 🟣 DEX).
+   * TELEGRAM_CHANNEL_ID is a group with Topics: every message goes into its topic (📈 Futures / 💰 Spot).
    * The bot creates missing topics itself (admin + "Manage topics"); POST /api/telegram/topics sets them up at once.
    */
   TELEGRAM_TOPICS_ENABLED: boolFromEnv(false),
@@ -77,8 +66,7 @@ const envSchema = z.object({
   TELEGRAM_TOPIC_TOP_ID: z.coerce.number().int().positive().optional(),
   TELEGRAM_TOPIC_FUTURES_ID: z.coerce.number().int().positive().optional(),
   TELEGRAM_TOPIC_SPOT_ID: z.coerce.number().int().positive().optional(),
-  TELEGRAM_TOPIC_DEX_ID: z.coerce.number().int().positive().optional(),
-  /** "✅ Natijalar" topic: TP hits and profitable closes of Futures (engine v2) and DEX signals. */
+  /** "✅ Natijalar" topic: TP hits and profitable closes of Futures (engine v2) signals. */
   TELEGRAM_TOPIC_RESULTS_ID: z.coerce.number().int().positive().optional(),
   /** "📰 Yangiliklar" topic (crypto news, Binance listings, macro reminders). */
   TELEGRAM_TOPIC_NEWS_ID: z.coerce.number().int().positive().optional(),

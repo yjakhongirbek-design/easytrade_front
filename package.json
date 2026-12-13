@@ -19,7 +19,6 @@
     "backtest:pullback": "tsx lib/server/scripts/pullback-backtest.ts",
     "backtest:dirbrake": "tsx lib/server/scripts/dirbrake-backtest.ts",
     "backtest:analyst": "tsx lib/server/scripts/analyst-backtest.ts",
-    "backtest:dex": "tsx lib/server/scripts/dex-backtest.ts",
     "backtest:swing": "tsx lib/server/scripts/swing-backtest.ts",
     "usdtd:backfill": "tsx --env-file=.env.local lib/server/scripts/usdtd-backfill.ts"
   },

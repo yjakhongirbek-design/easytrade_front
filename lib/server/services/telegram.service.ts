@@ -10,7 +10,7 @@ const TELEGRAM_API = "https://api.telegram.org";
  * (it must be an admin with "Manage topics"). Thread ids are kept in Mongo (`TelegramTopic`) so they survive
  * cold starts; TELEGRAM_TOPIC_<KEY>_ID env values override them.
  */
-export type TelegramTopic = "top" | "futures" | "spot" | "dex" | "results" | "news";
+export type TelegramTopic = "top" | "futures" | "spot" | "results" | "news";
 
 export const TELEGRAM_TOPICS: Record<TelegramTopic, { name: string; color: number; intro: string }> = {
   top: {
@@ -28,15 +28,10 @@ export const TELEGRAM_TOPICS: Record<TelegramTopic, { name: string; color: numbe
     color: 0x8eee98,
     intro: "💰 <b>Spot signallari</b>\nBinance Spot bozoridagi signallar shu yerda (FQ / SMC pipeline'lari spot rejimida).",
   },
-  dex: {
-    name: "🟣 DEX",
-    color: 0xcb86db,
-    intro: "🟣 <b>DEX signallari (Solana)</b>\nNew Launch, Trend, First Pullback, Migration va Accumulation Breakout signallari shu yerda.",
-  },
   results: {
     name: "✅ Natijalar",
     color: 0xffd67e,
-    intro: "✅ <b>Muvaffaqiyatli natijalar</b>\nFutures va DEX signallaridan TP urilganlar va foyda bilan yopilganlar shu yerda — har birida asl signalga havola.",
+    intro: "✅ <b>Muvaffaqiyatli natijalar</b>\nFutures signallaridan TP urilganlar va foyda bilan yopilganlar shu yerda — har birida asl signalga havola.",
   },
   news: {
     name: "📰 Yangiliklar",
@@ -47,7 +42,7 @@ export const TELEGRAM_TOPICS: Record<TelegramTopic, { name: string; color: numbe
 
 /**
  * Where a message goes. Default = TELEGRAM_CHANNEL_ID.
- * `chatId` = another chat (e.g. DEX_TELEGRAM_CHAT_ID), `threadId` = an explicit topic id,
+ * `chatId` = another chat, `threadId` = an explicit topic id,
  * `topic` = route into that signal topic of the main group (used only when topics are enabled and no chatId is given).
  */
 export interface TelegramTarget {
@@ -87,7 +82,6 @@ const ENV_TOPIC_ID: Record<TelegramTopic, () => number | undefined> = {
   top: () => env.TELEGRAM_TOPIC_TOP_ID,
   futures: () => env.TELEGRAM_TOPIC_FUTURES_ID,
   spot: () => env.TELEGRAM_TOPIC_SPOT_ID,
-  dex: () => env.TELEGRAM_TOPIC_DEX_ID,
   results: () => env.TELEGRAM_TOPIC_RESULTS_ID,
   news: () => env.TELEGRAM_TOPIC_NEWS_ID,
 };
@@ -236,7 +230,7 @@ export function messageLink(chatId: string | null | undefined, messageId: number
   return null;
 }
 
-/** Chat a target resolves to (DEX may use its own chat). */
+/** Chat a target resolves to. */
 export const targetChatId = (t: TelegramTarget = {}): string | undefined => chatOf(t);
 
 /**

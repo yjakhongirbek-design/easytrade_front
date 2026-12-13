@@ -8,6 +8,7 @@ import { NewsItem } from "../models/NewsItem";
 import { get24hrTicker } from "../services/binance.service";
 import { getCurrentRegime } from "../services/market-regime.service";
 import { isTelegramConfigured, sendTelegramMessage } from "../services/telegram.service";
+import { claimSlot } from "../utils/cron-slot";
 import { classify, titleSimilarity, type Impact, type NewsRead } from "./classify";
 import { NEWS_CONFIG } from "./config";
 import { formatMacroReminder, formatNews, type MarketSnapshot } from "./format";
@@ -155,5 +156,6 @@ async function macroReminders(now: number, send: boolean, dryRun: boolean, error
   return sent;
 }
 
-/** The engine cron runs every minute; news runs on every `everyMin`-th minute. */
-export const newsDue = (now = Date.now()) => env.NEWS_ENABLED && Math.floor(now / 60_000) % NEWS_CONFIG.everyMin === 0;
+/** News piggybacks on the engine cron: once per `everyMin` slot, whatever the cron cadence (1 or 5 min). */
+export const newsDue = async (now = Date.now()) =>
+  env.NEWS_ENABLED && (await claimSlot("news", NEWS_CONFIG.everyMin * 60_000, now));

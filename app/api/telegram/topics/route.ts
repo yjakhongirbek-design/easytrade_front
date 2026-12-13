@@ -7,7 +7,7 @@ import { setupTelegramTopics } from "@/lib/server/services/telegram.service";
 import { AppError } from "@/lib/server/utils/AppError";
 
 /**
- * POST /api/telegram/topics — one-time setup of the signal topics (📈 Futures, 💰 Spot, 🟣 DEX) in the
+ * POST /api/telegram/topics — one-time setup of the signal topics (📈 Futures, 💰 Spot) in the
  * TELEGRAM_CHANNEL_ID group. Creates the missing ones, posts a short intro into each new topic and stores
  * the ids in Mongo. Safe to call again (existing topics are kept). `Authorization: Bearer <CRON_SECRET or JWT>`.
  */

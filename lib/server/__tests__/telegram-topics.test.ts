@@ -42,23 +42,23 @@ describe("telegram topics", () => {
     expect(calls[0]!.body.message_thread_id).toBeUndefined();
   });
 
-  it("topics on: creates each topic once and routes futures / spot / dex into their own threads", async () => {
+  it("topics on: creates each topic once and routes futures / spot / news into their own threads", async () => {
     const { mod, calls } = load({ TELEGRAM_TOPICS_ENABLED: "true" });
     await mod.sendTelegramMessage("f1", { topic: "futures" });
     await mod.sendTelegramMessage("f2", { topic: "futures", replyTo: 7 });
-    await mod.sendTelegramMessage("d1", { topic: "dex" });
+    await mod.sendTelegramMessage("d1", { topic: "news" });
     await mod.sendTelegramPhoto(Buffer.from([1]), "s1", { topic: mod.marketTopic("spot") });
     const creates = calls.filter((c) => c.method === "createForumTopic");
-    expect(creates.map((c) => c.body.name)).toEqual(["📈 Futures", "🟣 DEX", "💰 Spot"]);
+    expect(creates.map((c) => c.body.name)).toEqual(["📈 Futures", "📰 Yangiliklar", "💰 Spot"]);
     const sends = calls.filter((c) => c.method !== "createForumTopic");
     expect(sends.map((c) => Number(c.body.message_thread_id))).toEqual([100, 100, 101, 102]);
     expect(sends[1]!.body.reply_parameters).toEqual({ message_id: 7, allow_sending_without_reply: true });
   });
 
-  it("an env topic id wins; a separate DEX chat ignores the topic", async () => {
+  it("an env topic id wins; a separate chat ignores the topic", async () => {
     const { mod, calls } = load({ TELEGRAM_TOPICS_ENABLED: "true", TELEGRAM_TOPIC_FUTURES_ID: "55" });
     await mod.sendTelegramMessage("f", { topic: "futures" });
-    await mod.sendTelegramMessage("d", { topic: "dex", chatId: "-100999" });
+    await mod.sendTelegramMessage("d", { topic: "news", chatId: "-100999" });
     expect(calls.map((c) => c.method)).toEqual(["sendMessage", "sendMessage"]);
     expect(calls[0]!.body.message_thread_id).toBe(55);
     expect(calls[1]!.body).toMatchObject({ chat_id: "-100999" });
@@ -67,9 +67,9 @@ describe("telegram topics", () => {
 
   it("re-creates a topic that was deleted in Telegram and resends", async () => {
     const { mod, calls, failNext } = load({ TELEGRAM_TOPICS_ENABLED: "true" });
-    await mod.sendTelegramMessage("a", { topic: "dex" });
+    await mod.sendTelegramMessage("a", { topic: "news" });
     failNext(100);
-    await mod.sendTelegramMessage("b", { topic: "dex" });
+    await mod.sendTelegramMessage("b", { topic: "news" });
     expect(calls.map((c) => c.method)).toEqual(["createForumTopic", "sendMessage", "sendMessage", "createForumTopic", "sendMessage"]);
     expect(calls.at(-1)!.body.message_thread_id).toBe(101);
   });
@@ -89,7 +89,7 @@ describe("telegram topics", () => {
   it("setup creates every topic and posts an intro into each new one", async () => {
     const { mod, calls } = load({ TELEGRAM_TOPICS_ENABLED: "true" });
     const r = await mod.setupTelegramTopics();
-    expect(Object.values(r).map((t) => t.created)).toEqual([true, true, true, true, true, true]);
-    expect(calls.filter((c) => c.method === "sendMessage").map((c) => c.body.message_thread_id)).toEqual([100, 101, 102, 103, 104, 105]);
+    expect(Object.values(r).map((t) => t.created)).toEqual([true, true, true, true, true]);
+    expect(calls.filter((c) => c.method === "sendMessage").map((c) => c.body.message_thread_id)).toEqual([100, 101, 102, 103, 104]);
   });
 });
