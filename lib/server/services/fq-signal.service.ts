@@ -6,6 +6,7 @@ import { calculateEMA } from "./indicators.service";
 import { runFqScan } from "./fq-scanner.service";
 import { FQ_PROFILES, type FqProfile, type FqStrategyId } from "./fq.strategy.service";
 import { evaluateSignalOutcome, SIGNAL_MAX_BARS } from "./fq-strategy/outcome";
+import { STOP_NODE_FILTER, stopNodeRatio } from "./fq-strategy/volume-profile";
 import { buildResultPost } from "./fq-strategy/result-post";
 import { runCarryRebalance } from "./carry.service";
 import { runSwingCycle } from "./swing.service";
@@ -285,6 +286,23 @@ function enabledFqProfiles(): FqProfile[] {
   return list;
 }
 
+/**
+ * Swing 1H: kirish–stop orasidagi eng katta hajm tuguni (volume profile). Faqat fq_v3 da sinalgan.
+ * null — tekshirilmaydi yoki ma'lumot olinmadi (signal o'tadi).
+ */
+async function stopNodeOf(profile: FqProfile, coin: FqScanCoin, errors: string[]): Promise<number | null> {
+  if (profile.id !== "fq_v3" || !env.SIGNAL_QUALITY_FILTERS_ENABLED) return null;
+  try {
+    const candles = await getKlines(coin.symbol, coin.timeframe, 500, coin.marketType);
+    const signalAt = new Date(coin.signalTime!).getTime();
+    const t = candles.findIndex((c) => c.openTime === signalAt);
+    return t + 1 < STOP_NODE_FILTER.bars ? null : stopNodeRatio(candles, t, coin.entry, coin.stopLoss);
+  } catch (error) {
+    errors.push(`Volume profile ${coin.symbol}: ${error instanceof Error ? error.message : String(error)}`);
+    return null;
+  }
+}
+
 /** Bitta FQ profili: skaner → yangi signallar → Telegram. */
 async function runFqSignals(
   profile: FqProfile,
@@ -319,9 +337,12 @@ async function runFqSignals(
     // Yuqori TF tasdig'i (1D EMA50/200) — strategiyaga qoida bo'lsa.
     if (!(await mtfAllows(profile.id, coin.symbol, coin.side as "long" | "short", coin.marketType, errors))) continue;
 
+    const stopNode = await stopNodeOf(profile, coin, errors);
+
     let doc: FqSignalDoc;
     try {
       doc = await FqSignal.create({
+        stopNode,
         strategy: profile.id,
         symbol: coin.symbol,
         marketType: coin.marketType,
@@ -341,6 +362,9 @@ async function runFqSignals(
     }
     newSignals += 1;
     openSymbols.add(coin.symbol);
+
+    // Stop oldida hajm tuguni yo'q — Telegram/Top'ga chiqmaydi, lekin natijasi bazada kuzatiladi.
+    if (stopNode !== null && stopNode < STOP_NODE_FILTER.minRatio) continue;
 
     if (!telegramActive() || sent >= env.TELEGRAM_MAX_SIGNALS_PER_RUN || dailyLeft <= 0) continue;
     try {

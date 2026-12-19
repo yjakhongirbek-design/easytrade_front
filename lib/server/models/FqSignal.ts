@@ -20,6 +20,8 @@ const fqSignalSchema = new Schema(
     tp1: { type: Number, default: null },
     tp2: { type: Number, default: null },
     score: { type: Number, default: 0 },
+    /** Swing 1H volume profile: kirish–stop orasidagi eng katta tugun (POC ga nisbatan); chegaradan past — Telegramga chiqmaydi. */
+    stopNode: { type: Number, default: null },
     status: { type: String, enum: SIGNAL_STATUSES, default: "open", index: true },
     resultR: { type: Number, default: null },
     closedAt: { type: Date, default: null },
