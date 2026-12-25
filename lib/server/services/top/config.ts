@@ -21,7 +21,7 @@ export const TOP_CONFIG = {
     fq_4h: 0.08,
     smc_4h: 0.05,
     engine: 0,
-    swing4h: 0.1,
+    swing4h: 0, // 2026-12-15: foydalanuvchi so'rovi — 14 kunlik breakout Top'ga ham chiqmaydi
   },
   /** Boshqa manba (Top'ga kirmaydiganlari ham) 24 soat ichida xuddi shu coin + yo'nalishni bergan. */
   confluenceBonus: 0.15,

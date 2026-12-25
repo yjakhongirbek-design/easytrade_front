@@ -7,6 +7,8 @@ import mongoose, { Schema, model, type InferSchemaType } from "mongoose";
 const swingSignalSchema = new Schema(
   {
     symbol: { type: String, required: true },
+    /** breakout — 14 kunlik high/low yorilishi; pullback_short — downtrendda EMA20 ga pullback SHORT (paper). */
+    strategy: { type: String, enum: ["breakout", "pullback_short"], default: "breakout" },
     side: { type: String, enum: ["LONG", "SHORT"], required: true },
     /** Signal 4H shamining ochilish vaqti — (symbol, barTime) idempotentlik kaliti. */
     barTime: { type: Date, required: true },

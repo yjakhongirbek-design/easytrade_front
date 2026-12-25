@@ -5,6 +5,7 @@ import { marketLine } from "./breadth";
 import { formatExplanation, strategyWhy } from "./explain";
 import { formatChartRead } from "./analyst/explain";
 import type { GroupedSignal } from "./types";
+import { formatVobCard } from "./vob-format";
 
 function esc(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -52,7 +53,8 @@ export function formatEntryCore(g: GroupedSignal): string {
 /** "Nega kirildi" block (why / confirmations / risks) + "📊 Chart tahlili" (analyst), Uzbek. */
 export function formatEntryWhy(g: GroupedSignal): string {
   const chart = formatChartRead(g.factors, g.direction, esc, fmtPrice);
-  return chart ? `${formatExplanation(g, esc)}\n\n${chart}` : formatExplanation(g, esc);
+  const vob = formatVobCard(g, esc, fmtPrice);
+  return [formatExplanation(g, esc), chart, vob].filter(Boolean).join("\n\n");
 }
 
 export function formatEntry(g: GroupedSignal): string {

@@ -88,6 +88,15 @@ export function strategyWhy(sig: Signal): string {
       const vol = num(f.mc_trigger_vol);
       return `${name}: kuchli ${long ? "o'sish" : "tushish"} impulsi${imp !== null ? ` (${fx(imp)} ATR 1H)` : ""}, keyin sayoz flag${depth !== null ? ` (${fx(depth * 100, 0)}% qaytish)` : ""} va impuls ${long ? "yuqorisi" : "pasti"}${vol !== null ? ` hajm ${fx(vol)}x bilan` : ""} buzildi — harakat davom etishi kutilmoqda.`;
     }
+    case "ict_order_block": {
+      const disp = num(f.ob_disp_atr);
+      return `${name}: 4H trend ${long ? "yuqoriga" : "pastga"}; narx ${long ? "pastdagi" : "yuqoridagi"} likvidlikni olib (sweep), keyin struktura buzildi${disp !== null ? ` (${fx(disp)} ATR displacement, FVG bilan)` : ""} — order block'ga limit order qo'yildi.`;
+    }
+    case "vob_reversal": {
+      const tfs = typeof f.vob_tfs === "string" ? f.vob_tfs.toUpperCase().replace(/\+/g, " + ") : "HTF";
+      const sh = num(f.vob_share);
+      return `${name}: narx ${tfs} bo'yicha ustma-ust tushgan kuchli ${long ? "demand" : "supply"} zonaga${sh !== null ? ` (hajm ulushi ${fx(sh, 0)}%)` : ""} qaytdi, ${long ? "pastdagi" : "yuqoridagi"} likvidlikni olib, ${String(f.vob_choch_tf ?? "15m")} CHoCH sham yopilishi bilan tasdiqlandi — CHoCH'dan keyingi kichik OB retestiga limit order.`;
+    }
     default:
       return `${name}: ${sig.reasons.slice(0, 2).join(", ")}`;
   }

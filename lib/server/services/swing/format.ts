@@ -1,5 +1,5 @@
 import { fmtPrice } from "../../signal-engine/telegram-format";
-import { SWING_CONFIG, type SwingEntry, type SwingEvent } from "./engine";
+import { PULLBACK_SHORT_CONFIG, SWING_CONFIG, type SwingEntry, type SwingEvent } from "./engine";
 
 const H4 = 4 * 3_600_000;
 
@@ -30,6 +30,22 @@ export function buildSwingEntryMessage(symbol: string, e: SwingEntry, cfg = SWIN
     "",
     `Risk: kapitalning ${cfg.riskPct}% → pozitsiya ≈ kapitalning ${sizePct.toFixed(0)}% (notional). Bir vaqtda ko'pi bilan ${cfg.maxOpen} ta.`,
     `<i>Backtest 2022–2026 (60 coin): WR ~35%, o'rtacha +0.1R, har yili plyus. Ko'p savdo SL da yopiladi — foyda katta trendlardan keladi.</i>`,
+  ].join("\n");
+}
+
+export function buildPullbackShortEntryMessage(symbol: string, e: SwingEntry, cfg = PULLBACK_SHORT_CONFIG): string {
+  const slPct = Math.abs(e.entry - e.stop) / e.entry;
+  const sizePct = cfg.riskPct / slPct;
+  return [
+    `🔴 <b>TREND SHORT 4H #${coin(symbol)}</b>`,
+    `<i>Downtrend (EMA50 &lt; EMA200, pasaymoqda): narx EMA20 (${fmtPrice(e.level)}) ga qaytdi va pastda yopildi. Volatillik yuqori emas.</i>`,
+    "",
+    `Kirish: <code>${fmtPrice(e.entry)}</code> (bozor narxi)`,
+    `SL: <code>${fmtPrice(e.stop)}</code> (${pctMove(e.entry, e.stop)}) · ${cfg.slAtr} ATR`,
+    `TP yo'q: trailing stop (eng past narxdan ${cfg.trailAtr} ATR) — trend tugaguncha ushlanadi. Yangi stop shu xabarga javob bo'lib keladi.`,
+    "",
+    `Risk: kapitalning ${cfg.riskPct}% → pozitsiya ≈ kapitalning ${sizePct.toFixed(0)}% (notional). Bir vaqtda ko'pi bilan ${cfg.maxOpen} ta.`,
+    `<i>Backtest 2022–2026 (60 coin): WR ~40%, PF 1.34, har yili plyus.</i>`,
   ].join("\n");
 }
 

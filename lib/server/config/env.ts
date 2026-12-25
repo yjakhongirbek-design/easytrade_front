@@ -45,8 +45,12 @@ const envSchema = z.object({
   CARRY_TELEGRAM_ENABLED: boolFromEnv(false),
   /** Swing 4H breakout (14 kunlik high/low, SL 3 ATR, TP1 50% + 5 ATR trailing): har 4H yopilishida. */
   SWING_SIGNALS_ENABLED: boolFromEnv(true),
-  /** Swing → Telegram (Futures topic; TP1/stop/yopilish — signalga javob). */
-  SWING_TELEGRAM_ENABLED: boolFromEnv(true),
+  /** Swing → Telegram. O'chirilgan 2026-12-15 (foydalanuvchi: 14 kunlik high breakout kerak emas); faqat paper kuzatiladi. */
+  SWING_TELEGRAM_ENABLED: boolFromEnv(false),
+  /** Trend pullback SHORT (4H, downtrendda EMA20 ga qaytish) — Swing sikli ichida, PAPER. Qo'shildi 2026-12-19. */
+  PULLBACK_SHORT_ENABLED: boolFromEnv(true),
+  /** Trend pullback SHORT → Telegram. Paper kuzatuv (30+ yopilgan savdo) tugaguncha o'chiq. */
+  PULLBACK_SHORT_TELEGRAM_ENABLED: boolFromEnv(false),
   /** "⭐ Top signallar": manbalardan kuniga 1–3 ta eng kuchlisi alohida topic'ga (grafik bilan). */
   TOP_SIGNALS_ENABLED: boolFromEnv(true),
   /** Bozor rejimi filtri (BTC / TOTAL3 / BTC.D proxy) — strategiyaga mos bo'lmagan tomondagi signallar yuborilmaydi. */

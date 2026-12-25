@@ -37,7 +37,7 @@ async function loadCandidates(now: number): Promise<TopCandidate[]> {
   const [fq, engine, swing] = await Promise.all([
     FqSignal.find({ sentAt: { $gte: since }, telegramMessageId: { $ne: null } }).lean(),
     EngineSignal.find({ createdAt: { $gte: since }, sent: true, kind: "entry", telegramMessageId: { $ne: null } }).lean(),
-    SwingSignal.find({ createdAt: { $gte: since } }).lean(),
+    SwingSignal.find({ createdAt: { $gte: since }, strategy: { $ne: "pullback_short" } }).lean(),
   ]);
   const out: TopCandidate[] = [];
   for (const d of fq as unknown as FqLike[]) {

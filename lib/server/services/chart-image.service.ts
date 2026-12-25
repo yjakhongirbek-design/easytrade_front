@@ -37,7 +37,18 @@ export interface SignalChartInput {
    * Kirish shamidan o'ngga, bo'sh joygacha cho'ziladi.
    */
   position?: { entry: number; stopLoss: number; target?: number | null; targetLabel?: string };
+  /** Order-block zones: full-width translucent boxes (green = demand, red = supply) with a label at the left. */
+  zones?: ChartZone[];
   formatPrice: (p: number) => string;
+}
+
+export interface ChartZone {
+  top: number;
+  bottom: number;
+  side: "bull" | "bear";
+  label: string;
+  /** Dashed mid-line. */
+  mid?: boolean;
 }
 
 /**
@@ -150,6 +161,32 @@ export function renderSignalChart(input: SignalChartInput): Buffer {
     };
     box(entry, stopLoss, C.riskFill);
     if (target) box(entry, target, C.rewardFill);
+  }
+
+  // OB zonalari (shamlar ostida)
+  for (const z of input.zones ?? []) {
+    const rawTop = y(Math.max(z.top, z.bottom));
+    const rawBot = y(Math.min(z.top, z.bottom));
+    if (rawBot < PAD.top || rawTop > H - PAD.bottom) continue;
+    const top = Math.max(PAD.top, rawTop);
+    const bot = Math.min(H - PAD.bottom, rawBot);
+    ctx.fillStyle = z.side === "bull" ? "rgba(34, 197, 94, 0.13)" : "rgba(239, 68, 68, 0.13)";
+    ctx.fillRect(PAD.left, top, plotW, Math.max(2, bot - top));
+    if (z.mid) {
+      ctx.strokeStyle = z.side === "bull" ? "rgba(34, 197, 94, 0.55)" : "rgba(239, 68, 68, 0.55)";
+      ctx.setLineDash([4, 4]);
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(PAD.left, (top + bot) / 2);
+      ctx.lineTo(W - PAD.right, (top + bot) / 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    ctx.font = `11px ${FONT}`;
+    ctx.fillStyle = z.side === "bull" ? C.up : C.down;
+    ctx.textBaseline = "top";
+    ctx.fillText(z.label, PAD.left + 4, top + 2);
+    ctx.textBaseline = "middle";
   }
 
   // Shamlar

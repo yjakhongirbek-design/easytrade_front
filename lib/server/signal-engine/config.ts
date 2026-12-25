@@ -23,7 +23,9 @@ export type StrategyName =
   | "session_breakout"
   | "relative_strength"
   // ── added Dec 2026 ──
-  | "momentum_continuation";
+  | "momentum_continuation"
+  | "ict_order_block"
+  | "vob_reversal";
 
 export type Regime = "TREND" | "RANGE" | "HIGH_VOL";
 
@@ -36,6 +38,8 @@ export const STRATEGY_LABELS: Record<StrategyName, string> = {
   session_breakout: "Session Breakout",
   relative_strength: "Relative Strength",
   momentum_continuation: "Momentum Continuation",
+  ict_order_block: "ICT Order Block",
+  vob_reversal: "Zonadan qaytish",
 };
 
 /** Strategy config fields every block may have (old blocks omit the optional ones). */
@@ -50,6 +54,11 @@ interface StrategyCommon {
    * ONLY of silent strategies is not posted to Telegram (and does not use the hourly cap). Website can override.
    */
   telegram?: boolean;
+  /**
+   * true = the entry is a resting LIMIT away from price (OB / FVG retest), valid until the signal's own expiresAt:
+   * anti-late skips the "price ran past the zone" check (price is supposed to be away from the zone).
+   */
+  limitOrder?: boolean;
 }
 
 export function strategyCommon(cfg: EngineConfig, name: StrategyName): StrategyCommon {
@@ -117,9 +126,9 @@ export const ENGINE_CONFIG = {
   /** Which strategies may run in each regime. A strategy also needs `enabled: true` below. */
   routing: {
     // Old strategies first (unchanged), new ones appended.
-    TREND: ["trend_pullback", "breakout_retest", "funding_squeeze", "pre_pump", "session_breakout", "relative_strength", "momentum_continuation"],
-    RANGE: ["liquidity_sweep", "pre_pump", "funding_squeeze", "session_breakout", "relative_strength"],
-    HIGH_VOL: ["liquidity_sweep", "funding_squeeze", "relative_strength", "momentum_continuation"],
+    TREND: ["trend_pullback", "breakout_retest", "funding_squeeze", "pre_pump", "session_breakout", "relative_strength", "momentum_continuation", "ict_order_block", "vob_reversal"],
+    RANGE: ["liquidity_sweep", "pre_pump", "funding_squeeze", "session_breakout", "relative_strength", "ict_order_block", "vob_reversal"],
+    HIGH_VOL: ["liquidity_sweep", "funding_squeeze", "relative_strength", "momentum_continuation", "ict_order_block", "vob_reversal"],
   } as Record<Regime, StrategyName[]>,
 
   /** Rules for strategies marked `isNew: true`. */
@@ -415,6 +424,138 @@ export const ENGINE_CONFIG = {
       impulseBonusMax: 10,
       shallowDepth: 0.33,
       shallowBonus: 5,
+    },
+    /** ICT: sweep → BOS → FVG displacement → limit at the order block, 4H trend only. Research: scripts/ict-research.ts. */
+    ict_order_block: {
+      enabled: true,
+      isNew: true,
+      /** Silent until the backtest + live weeks prove it (DB + stats only). */
+      telegram: false,
+      limitOrder: true,
+      maxPerSymbolPerDay: 2,
+      /** 15m pivot: k bars each side. */
+      pivotK: 3,
+      /** Pivots / leg searched in this many 15m bars. */
+      lookbackBars: 120,
+      /** Leg height (origin → leg extreme) ≥ this × ATR(15m). */
+      minDispAtr: 1,
+      /** Limit zone = OB edge ∓ zoneAtr × ATR (lifecycle fills at the edge). */
+      zoneAtr: 0.05,
+      slBufferAtr: 0.1,
+      minRiskAtr: 0.2,
+      maxRiskAtr: 4,
+      /** Resting limit stays valid this long (research: 32 × 15m). */
+      expiryMin: 480,
+      tp1R: 1.5,
+      tp2R: 3,
+      baseConfidence: 55,
+      dispBonusPerAtr: 2,
+      dispBonusMax: 10,
+      /**
+       * Variants (2026-12-10, user's "ICT entry model": sweep → MSS → FVG):
+       *   sweepMode  "pivot" = the previous opposite pivot was swept · "equal" = only an EQL/EQH pair (two pivots
+       *              within eqTolAtr × ATR) swept — the double bottom/top where stops pile up.
+       *   entryMode  "ob" = limit at the order block edge · "fvg" = limit at the proximal edge of the leg's last FVG.
+       *   targetMode "fixed" = tp1R / tp2R · "liquidity" = TP2 at the nearest older swing beyond the leg
+       *              (draw on liquidity, searched in liqLookbackBars), TP1 halfway; rejected under minLiqRR.
+       * Backtest 2026-12-10 (180d, quality gate on, ICT-primary trades; CORE_20 | 12 other coins):
+       *   pivot/ob/fixed  (default)  +37.4R PF 1.56 halves +.16/+.38 | +8.0R PF 1.14 halves −.02/+.17
+       *   pivot/fvg/fixed            +29.1R PF 1.24 halves +.01/+.23 | +25.9R PF 1.30 halves −.01/+.29  (more fills, lower avg)
+       *   equal sweep (EQH/EQL)      +12.7R PF 1.62 on CORE_20, but −5.3R PF 0.71 on the other coins → overfit, rejected
+       *   liquidity target           far fewer signals (often no swing beyond), worse everywhere → rejected
+       * Kept the default; no variant beat it on both coin sets and both halves.
+       */
+      sweepMode: "pivot" as "pivot" | "equal",
+      eqTolAtr: 0.15,
+      entryMode: "ob" as "ob" | "fvg",
+      targetMode: "fixed" as "fixed" | "liquidity",
+      liqLookbackBars: 480,
+      minLiqRR: 1.5,
+      /**
+       * Only signals whose 15m bar closes in [from, to) UTC hours. null = any hour.
+       * Backtest 2026-12-25 (180d, ICT-primary, CORE_20 | 12 other coins, avg R by half):
+       *   all hours   +.22/+.32 (143) | −.10/+.13 (93)
+       *   12–18 UTC   +.56/+.43 (52)  | +.20/+.20 (30)   neighbours 11–16, 12–16, 12–17 also + in all 4 cells
+       *   06–12 UTC (London) worst on both sets. One of ~25 slices tested → still a hypothesis, paper first.
+       * Not robust (sign flips in a cell): sweep-bar volume ≥1.5×, OI drop on the sweep bar, leg <4 bars.
+       */
+      sessionUtc: [12, 18] as [number, number] | null,
+    },
+    /**
+     * "Zonadan qaytish" (Volumetric OB Reversal, user's strategy 2026-12-13): strong HTF volumetric OB (zones/vob.ts,
+     * 2+ of 1D/4H/1H overlapping) → liquidity sweep into it → CHoCH by a closed candle → limit at the CHoCH leg's OB.
+     * Research: scripts/vob-research.ts. Silent until the backtest + live weeks prove it.
+     */
+    vob_reversal: {
+      enabled: true,
+      isNew: true,
+      telegram: false,
+      limitOrder: true,
+      maxPerSymbolPerDay: 2,
+      /**
+       * "reversal" = any strong zone (counter-trend allowed, lower confidence) ·
+       * "trend" = only with the 4H trend (state + close vs EMA50 4H), after a pullback of the last 1H leg of depth
+       * minDepth…maxDepth (HH → HL for long), TP1 at the leg's extreme (trendTp "leg"), R:R ≥ trendMinRR.
+       */
+      mode: "reversal" as "reversal" | "trend",
+      trendNeedSeq: false,
+      legLookback1h: 48,
+      minLegAtr1h: 3,
+      minDepth: 0.2,
+      maxDepth: 0.62,
+      trendTp: "leg" as "leg" | "zone",
+      trendMinRR: 1.5,
+      /** Pivot k (bars each side) per timeframe for swings / OB detection. */
+      pivots: { d1: 2, h4: 3, h1: 3, m15: 3 },
+      /** Active zones kept per side per TF (newest first). */
+      maxZonesPerSide: 6,
+      /** Zones of different TFs "coincide" when their boxes overlap within this × ATR(1H). */
+      confTolAtr1h: 0.3,
+      /** Distinct 1D/4H/1H timeframes with an overlapping zone (incl. the zone's own TF). */
+      minHtfTfs: 2,
+      /** Zone tested this many times before the current visit → worn out, skip. */
+      maxPriorTouches: 2,
+      /** Long only from the 4H range's discount half (short: premium). */
+      requireDiscount: true,
+      /** The reversal extreme is searched in this many 15m bars before the CHoCH. */
+      sweepLookback: 16,
+      /** "pivot" = must take out the previous 15m pivot (liquidity) · "zone" = entering the zone is enough. */
+      sweepMode: "pivot" as "pivot" | "zone",
+      sweepPivotLookback: 96,
+      /** The wick may pierce the zone's far edge by at most this × ATR(15m) (more = zone is breaking, not holding). */
+      maxPierceAtr: 1.5,
+      /** CHoCH timeframe; 5m uses `chochPivot5m`. */
+      chochTf: "15m" as "15m" | "5m",
+      chochPivot5m: 2,
+      /** "ob" = limit at the small OB's proximal edge · "mid" = its middle · "market" = at the CHoCH close. */
+      entryMode: "ob" as "ob" | "mid" | "market",
+      zoneAtr: 0.05,
+      /** "zone" = SL beyond the HTF zone's far edge (or the sweep, whichever is further) · "sweep" = beyond the sweep extreme only. */
+      slMode: "zone" as "zone" | "sweep",
+      slBufferAtr: 0.15,
+      minRiskAtr: 0.3,
+      maxRiskAtr: 4,
+      /** TP1 (nearest opposing zone) must be ≥ this many R away. */
+      minRR: 2,
+      /** TP1 capped at this many R (very far zones). */
+      maxTp1R: 4,
+      /** No opposing zone above → TP1 at this many R ("open sky"). */
+      openSkyR: 2.5,
+      /** TP2 fallback (R) when no HTF zone lies beyond TP1. */
+      tp2R: 4,
+      /** true = 15m zones also count as the TP1 blocker; false = only 1D/4H/1H zones. */
+      tp1AnyTf: true,
+      /** Daily trend: "conf" = moves confidence only · "block" = skip against it · "require" = only with it. */
+      dailyFilter: "conf" as "conf" | "block" | "require",
+      /** Zone's volume share (% of active zones on its TF) at least this — "heavy" zones only. */
+      minSharePct: 0,
+      expiryMin: 240,
+      baseConfidence: 62,
+      perExtraTf: 5,
+      dailyBonus: 5,
+      dailyPenalty: 8,
+      heavySharePct: 30,
+      heavyBonus: 3,
     },
   },
 

@@ -1,9 +1,11 @@
 import type { Candle } from "../types/index";
 import {
+  PULLBACK_SHORT_CONFIG,
   SWING_CONFIG,
   atrSeries,
   costR,
   detectBreakout,
+  detectPullbackShort,
   emaSeries,
   openPosition,
   stepPosition,
@@ -126,5 +128,42 @@ describe("swing service helpers", () => {
     expect(msg).toContain("🏁");
     expect(msg).toContain("+1.42R");
     expect(msg).toContain("trailing stop");
+  });
+});
+
+describe("detectPullbackShort", () => {
+  // Indikatorlarni qo'lda beramiz: EMA20 = 100, EMA50 = 105 (pasaymoqda), EMA200 = 110, ATR = 2.
+  const N = 600;
+  const mk = (lastHigh: number, lastClose: number, prevHigh = 98) => {
+    const c = Array.from({ length: N }, (_, i) => bar(i, 97, 98, 96, 97));
+    c[N - 2] = bar(N - 2, 97, prevHigh, 96, 97);
+    c[N - 1] = bar(N - 1, 97, lastHigh, 96, lastClose);
+    return c;
+  };
+  const series = (lastAtr = 2) => ({
+    atr: Array.from({ length: N }, (_, i) => (i === N - 1 ? lastAtr : 2)),
+    e20: new Array(N).fill(100),
+    e50: Array.from({ length: N }, (_, i) => 120 - i * 0.025),
+    e200: new Array(N).fill(130),
+  });
+
+  it("downtrendda EMA20 ga tegib pastda yopilsa — SHORT, SL 3 ATR, TP yo'q", () => {
+    const e = detectPullbackShort(mk(100.5, 99), N - 1, series());
+    expect(e).toMatchObject({ side: "SHORT", entry: 99, stop: 105, tp1: 0 });
+  });
+  it("EMA20 dan yuqorida yopilsa yoki oldingi sham ham tekkan bo'lsa — yo'q", () => {
+    expect(detectPullbackShort(mk(101, 100.5), N - 1, series())).toBeNull();
+    expect(detectPullbackShort(mk(100.5, 99, 100.2), N - 1, series())).toBeNull();
+  });
+  it("volatillik yuqori (ATR% persentili > 0.6) bo'lsa — yo'q", () => {
+    expect(detectPullbackShort(mk(100.5, 99), N - 1, series(4))).toBeNull();
+  });
+  it("TP yo'q: tp1 = 0 ga hech qachon tegmaydi, trailing bilan yopiladi", () => {
+    const p = openPosition({ side: "SHORT", index: 0, entry: 100, stop: 106, tp1: 0, atr: 2, level: 100 });
+    expect(stepPosition(p, bar(1, 100, 100, 80, 81), 2, PULLBACK_SHORT_CONFIG)).toEqual([]);
+    expect(p.stop).toBe(90); // 80 + 5×2
+    const ev = stepPosition(p, bar(2, 85, 91, 84, 90), 2, PULLBACK_SHORT_CONFIG);
+    expect(ev[0]).toMatchObject({ type: "stop", reason: "trail", price: 90 });
+    expect(p.realizedR).toBeCloseTo(10 / 6);
   });
 });

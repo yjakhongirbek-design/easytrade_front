@@ -120,7 +120,7 @@ export function lateReason(sig: Signal, price: number, atr15m: number, cfg: Engi
   const s = sign(sig.direction);
   const zoneEdge = s === 1 ? sig.entryZoneHigh : sig.entryZoneLow;
   const chase = s * (price - zoneEdge);
-  if (chase > cfg.antiLate.maxChaseAtr * atr15m) {
+  if (chase > cfg.antiLate.maxChaseAtr * atr15m && !strategyCommon(cfg, sig.strategy).limitOrder) {
     return `price ${(chase / atr15m).toFixed(2)} ATR past entry zone`;
   }
   if (s * (price - sig.tp1) >= 0) return "price already beyond TP1";

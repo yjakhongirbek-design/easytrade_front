@@ -9,6 +9,7 @@ import { CHART_COLORS, renderSignalChart } from "../services/chart-image.service
 import { STRATEGY_LABELS } from "./config";
 import { fmtPrice } from "./telegram-format";
 import type { GroupedSignal } from "./types";
+import { vobChartZones } from "./vob-format";
 
 const BARS = 90;
 const M15 = 900_000;
@@ -52,6 +53,7 @@ export async function buildEngineSignalChart(g: GroupedSignal): Promise<Buffer> 
     position: watch
       ? undefined
       : { entry: (p.entryZoneLow + p.entryZoneHigh) / 2, stopLoss: p.stopLoss!, target: p.tp2, targetLabel: "TP2" },
+    zones: vobChartZones(g),
     formatPrice: fmtPrice,
   });
 }

@@ -221,3 +221,71 @@ export function stepPosition(p: SwingPosition, bar: Candle, atr: number, cfg: Sw
 /** Ikki tomon xarajati R da (narxga nisbatan). */
 export const costR = (p: Pick<SwingPosition, "entry" | "initialStop">, cfg: SwingConfig = SWING_CONFIG) =>
   (2 * cfg.costPerSide * p.entry) / Math.abs(p.entry - p.initialStop);
+
+// ───────────── Trend pullback SHORT (paper) ─────────────
+/**
+ * Downtrendga qo'shilish: EMA50 < EMA200 va EMA50 6 sham ichida pasaygan. 4H sham EMA20 ga tegadi
+ * (high ≥ EMA20), lekin EMA20 dan PASTDA yopiladi va EMA50 ni buzmaydi (high < EMA50); oldingi sham
+ * EMA20 dan to'liq pastda edi (bitta pullback — bitta kirish). Volatillik yuqori emas: ATR% oxirgi
+ * 540 sham (90 kun) ichidagi persentili ≤ 0.6. SL 3 ATR, eng yaxshi narxdan 5 ATR trailing, TP yo'q.
+ *
+ * Backtest (2026-12-19, `npx tsx lib/server/scripts/trend-join-backtest.ts short`): 60 perp, 4H,
+ *   2022-01..2026-12, 0.08%/tomon + funding, max 10 ochiq: 1289 savdo, +194R, PF 1.34, maxDD 66R, WR 40%;
+ *   yillar +43/+40/+41/+29/+41R; A/B × IS/OOS hammasi +. LONG tomoni (xuddi shu qoidalar) har ikki davrda −.
+ *   Volatillik filtri ozgina yordam beradi (filtrsiz +185R); asosiy edge — tomon (altlar USDT ga nisbatan qadrsizlanadi).
+ */
+export const PULLBACK_SHORT_CONFIG: SwingConfig = {
+  ...SWING_CONFIG,
+  slAtr: 3,
+  trailAtr: 5,
+  tp1R: 0, // TP yo'q — tp1 narxi 0, hech qachon tegmaydi
+  allowShort: true,
+};
+export const PULLBACK_VOL_WINDOW = 540;
+export const PULLBACK_MAX_VOL_PCT = 0.6;
+
+/** ATR/close ning oldingi `win` sham ichidagi persentili (0..1), `i` uchun. */
+export function volPercentileAt(c: Candle[], atr: number[], i: number, win = PULLBACK_VOL_WINDOW): number {
+  if (i < win || !(atr[i]! > 0)) return NaN;
+  const v = atr[i]! / c[i]!.close;
+  let below = 0;
+  let n = 0;
+  for (let k = i - win; k < i; k++) {
+    const w = atr[k]! / c[k]!.close;
+    if (!Number.isFinite(w)) continue;
+    n++;
+    if (w < v) below++;
+  }
+  return n ? below / n : NaN;
+}
+
+export interface PullbackSeries {
+  atr: number[];
+  e20: number[];
+  e50: number[];
+  e200: number[];
+}
+
+export function pullbackSeries(c: Candle[], cfg: SwingConfig = PULLBACK_SHORT_CONFIG): PullbackSeries {
+  return { atr: atrSeries(c, cfg.atrLen), e20: emaSeries(c, 20), e50: emaSeries(c, 50), e200: emaSeries(c, 200) };
+}
+
+/** `i`-sham (yopilgan) da trend pullback SHORT bormi. */
+export function detectPullbackShort(
+  c: Candle[],
+  i: number,
+  s: PullbackSeries,
+  cfg: SwingConfig = PULLBACK_SHORT_CONFIG,
+): SwingEntry | null {
+  if (i < 7) return null;
+  const x = c[i]!;
+  const p = c[i - 1]!;
+  const { atr, e20, e50, e200 } = s;
+  if (!(atr[i]! > 0) || !Number.isFinite(e200[i]!) || !Number.isFinite(e50[i - 6]!)) return null;
+  if (!(e50[i]! < e200[i]! && e50[i]! < e50[i - 6]!)) return null;
+  if (!(x.high >= e20[i]! && x.close < e20[i]! && x.high < e50[i]! && p.high < e20[i - 1]!)) return null;
+  const vp = volPercentileAt(c, atr, i);
+  if (!Number.isFinite(vp) || vp > PULLBACK_MAX_VOL_PCT) return null;
+  const a = atr[i]!;
+  return { side: "SHORT", index: i, entry: x.close, stop: x.close + cfg.slAtr * a, tp1: 0, atr: a, level: e20[i]! };
+}
